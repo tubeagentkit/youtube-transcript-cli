@@ -29,6 +29,8 @@ before(async () => {
         }
         if (url.pathname === '/search') return send(200, { success: true, data: { video_results: [{ videoId: 'v1', title: 'Video one' }], channel_results: [] } });
         if (url.pathname === '/channel/videos') return send(200, { success: true, data: { videos: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], has_more: false } });
+        if (url.pathname === '/playlist' && url.searchParams.get('list') === 'PLempty') return send(200, { success: true, data: { playlist_id: 'PLempty', title: '', videos: [], has_more: false } });
+        if (url.pathname === '/playlist') return send(200,{ success: true, data: { playlist_id: 'PL1', title: 'My list', videos: [{ position: 1, id: 'p1', title: 'First' }, { position: 2, id: 'p2', title: 'Second' }], has_more: false } });
         send(404, { success: false, code: 'NOT_FOUND', message: 'nope' });
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -92,6 +94,36 @@ test('search rejects a bad --limit without calling the API', async () => {
 test('channel honours --limit', async () => {
     const r = await exec(['channel', '@x', '--limit', '1']);
     assert.equal(r.out, 'a\tA\n');
+});
+
+test('playlist prints id and title and sends the playlist as list', async () => {
+    seen.length = 0;
+    const r = await exec(['playlist', 'https://www.youtube.com/playlist?list=PL1']);
+    assert.equal(r.code, 0);
+    assert.equal(r.out, 'p1\tFirst\np2\tSecond\n');
+    assert.equal(seen[0].path, '/playlist');
+    assert.equal(seen[0].query.list, 'https://www.youtube.com/playlist?list=PL1');
+});
+
+test('playlist honours --limit and --json', async () => {
+    assert.equal((await exec(['playlist', 'PL1', '--limit', '1'])).out, 'p1\tFirst\n');
+    const data = JSON.parse((await exec(['playlist', 'PL1', '--limit', '1', '--json'])).out);
+    assert.equal(data.title, 'My list');
+    assert.equal(data.videos.length, 1);
+});
+
+test('an empty or private playlist says so instead of printing nothing', async () => {
+    const r = await exec(['playlist', 'PLempty']);
+    assert.equal(r.code, 0);
+    assert.equal(r.out, '');
+    assert.match(r.err, /No videos found/);
+});
+
+test('playlist without an argument is a usage error', async () => {
+    seen.length = 0;
+    const r = await exec(['playlist']);
+    assert.equal(r.code, 2);
+    assert.equal(seen.length, 0);
 });
 
 test('credits shows the balances', async () => {

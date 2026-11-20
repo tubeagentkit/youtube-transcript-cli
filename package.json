@@ -1,8 +1,8 @@
 {
   "name": "@tubeagentkit/cli",
-  "version": "0.1.1",
-  "description": "Command line for the GetYouTubeTranscript API: get a YouTube video transcript, search YouTube, and list channel videos from your terminal.",
-  "keywords": ["youtube", "transcript", "captions", "subtitles", "cli", "youtube-transcript", "video-search", "channel", "api"],
+  "version": "0.1.2",
+  "description": "Command line for the GetYouTubeTranscript API: get a YouTube video transcript, search YouTube, and list channel or playlist videos from your terminal.",
+  "keywords": ["youtube", "transcript", "captions", "subtitles", "cli", "youtube-transcript", "video-search", "channel", "playlist", "api"],
   "homepage": "https://getyoutubetranscript.com",
   "repository": { "type": "git", "url": "git+https://github.com/tubeagentkit/youtube-transcript-cli.git" },
   "bugs": { "url": "https://github.com/tubeagentkit/youtube-transcript-cli/issues" },

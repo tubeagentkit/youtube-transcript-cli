@@ -20,7 +20,10 @@ Usage:
   gyt channel <@handle|url|id>     List a channel's latest videos
       --limit <n>                  Max videos to print (default 20)
       --json
-  gyt credits                      Show your remaining credits
+  gyt playlist <url|id>            List the videos in a playlist
+      --limit <n>                  Max videos to print (default 20)
+      --json
+  gyt credits                     Show your remaining credits
   gyt help
 
 An API key is free (100 credits on sign-up): https://getyoutubetranscript.com/developers
@@ -103,6 +106,19 @@ const COMMANDS = {
         const data = await (await client(io)).listChannelVideos({ channel: positionals[0] });
         const videos = data.videos.slice(0, limit);
         if (values.json) return io.stdout.write(JSON.stringify({ ...data, videos }, null, 2) + '\n');
+        for (const video of videos) io.stdout.write(`${video.id}\t${video.title}\n`);
+    },
+
+    async playlist(args, io) {
+        const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { limit: { type: 'string' }, json: { type: 'boolean' } } });
+        if (positionals.length !== 1) throw new UsageError('Usage: gyt playlist <playlist url or id>');
+        const limit = values.limit === undefined ? 20 : Number(values.limit);
+        if (!Number.isInteger(limit) || limit < 1) throw new UsageError('--limit must be a positive whole number.');
+        const data = await (await client(io)).getPlaylist({ list: positionals[0] });
+        const videos = data.videos.slice(0, limit);
+        if (values.json) return io.stdout.write(JSON.stringify({ ...data, videos }, null, 2) + '\n');
+        // A private, deleted or empty playlist comes back as success with no videos.
+        if (videos.length === 0) return io.stderr.write('No videos found. The playlist may be private, deleted or empty.\n');
         for (const video of videos) io.stdout.write(`${video.id}\t${video.title}\n`);
     },
 

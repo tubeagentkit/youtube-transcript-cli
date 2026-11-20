@@ -1,6 +1,6 @@
 # gyt: YouTube transcripts from your terminal
 
-Command line for the [GetYouTubeTranscript](https://getyoutubetranscript.com) API: get a YouTube video's transcript, search YouTube, list a channel's videos. Built on the official [Node.js SDK](https://github.com/tubeagentkit/youtube-transcript-api-node).
+Command line for the [GetYouTubeTranscript](https://getyoutubetranscript.com) API: get a YouTube video's transcript, search YouTube, list a channel's or a playlist's videos. Built on the official [Node.js SDK](https://github.com/tubeagentkit/youtube-transcript-api-node).
 
 ```bash
 npm install -g @tubeagentkit/cli
@@ -19,6 +19,7 @@ Needs Node 18 or newer.
 | `gyt transcript <url or id>` | Prints the transcript. `--timestamps` prints one `[m:ss]` line per caption, `--lang es` picks a language, `--json` prints the full response. |
 | `gyt search <query>` | Lists matching videos as `id<TAB>title`. `--type channel`, `--limit 5`, `--json`. |
 | `gyt channel <@handle, url or id>` | Lists a channel's latest videos. `--limit 20` (default), `--json`. |
+| `gyt playlist <url or id>` | Lists the videos in a playlist as `id<TAB>title`. `--limit 20` (default), `--json` (includes the playlist title and `has_more`). Says so on stderr when a playlist is private, deleted or empty. |
 | `gyt credits` | Shows your plan and remaining credits (free call). |
 
 ## Use in scripts
@@ -33,7 +34,7 @@ Output goes to stdout and errors to stderr. Exit codes: `0` success, `1` API or 
 
 ## Credits
 
-A transcript costs 1 credit, with or without timestamps. A search page or a channel video page costs 1 credit. Failed requests are not charged. See the [API docs](https://getyoutubetranscript.com/docs) for every endpoint's cost.
+A transcript costs 1 credit, with or without timestamps. A search page, a channel video page or a playlist page costs 1 credit. Failed requests are not charged. See the [API docs](https://getyoutubetranscript.com/docs) for every endpoint's cost.
 
 ## License
 
