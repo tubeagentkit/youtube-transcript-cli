@@ -2,6 +2,8 @@
 
 Command line for the [GetYouTubeTranscript](https://getyoutubetranscript.com) API: get a YouTube video's transcript, search YouTube, list a channel's or a playlist's videos. Built on the official [Node.js SDK](https://github.com/tubeagentkit/youtube-transcript-api-node).
 
+![gyt printing a timestamped transcript, YouTube search results and a playlist](assets/preview.png)
+
 ```bash
 npm install -g @tubeagentkit/cli
 gyt login            # paste your API key (100 credits on sign-up: https://getyoutubetranscript.com/developers)
