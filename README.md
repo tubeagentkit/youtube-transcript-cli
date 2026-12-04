@@ -6,7 +6,7 @@ Command line for the [GetYouTubeTranscript](https://getyoutubetranscript.com) AP
 
 ```bash
 npm install -g @tubeagentkit/cli
-gyt login            # paste your API key (100 credits on sign-up: https://getyoutubetranscript.com/developers)
+gyt login            # paste your API key (get one at https://getyoutubetranscript.com/developers)
 gyt transcript https://www.youtube.com/watch?v=dQw4w9WgXcQ
 ```
 
