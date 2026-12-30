@@ -34,6 +34,24 @@ GYT_API_KEY=sk_live_... gyt transcript dQw4w9WgXcQ --json | jq -r .transcript
 
 Output goes to stdout and errors to stderr. Exit codes: `0` success, `1` API or network error, `2` wrong usage (bad option, missing key).
 
+## Save a YouTube playlist as Markdown notes
+
+Writes one `.md` file per video into a `notes` folder: the title as a heading, the link, then the transcript. Put the folder in an Obsidian vault or a docs repo. Runs in bash and zsh.
+
+```bash
+mkdir -p notes
+gyt playlist "PASTE_PLAYLIST_LINK" --limit 50 | while IFS=$'\t' read -r id title; do
+  link="https://www.youtube.com/watch?v=$id"
+  name=$(printf '%s' "${title:0:50}" | tr '/\\:*?"<>|#^[]' ' ')
+  file="notes/$name ($id).md"
+  [ -e "$file" ] && continue
+  text=$(gyt transcript "$link" < /dev/null) || continue
+  printf '# %s\n\n%s\n\n%s\n' "$title" "$link" "$text" > "$file"
+done
+```
+
+Videos already saved are skipped, so you can run it again to pick up new ones. `gyt playlist` reads the first page of a playlist, up to 100 videos.
+
 ## Credits
 
 A transcript costs 1 credit, with or without timestamps. A search page, a channel video page or a playlist page costs 1 credit. Failed requests are not charged. See the [API docs](https://getyoutubetranscript.com/docs) for every endpoint's cost.
