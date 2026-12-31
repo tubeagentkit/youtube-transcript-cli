@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { GetYouTubeTranscript, GetYouTubeTranscriptError } from '@tubeagentkit/getyoutubetranscript';
 
 import { clearApiKey, configPath, resolveApiKey, saveApiKey } from './config.mjs';
@@ -18,10 +19,10 @@ Usage:
       --limit <n>                  Max results
       --json
   gyt channel <@handle|url|id>     List a channel's latest videos
-      --limit <n>                  Max videos to print (default 20)
+      --limit <n>                  Max videos to print (default 20); each page read costs 1 credit
       --json
   gyt playlist <url|id>            List the videos in a playlist
-      --limit <n>                  Max videos to print (default 20)
+      --limit <n>                  Max videos to print (default 20); each page read costs 1 credit
       --json
   gyt credits                     Show your remaining credits
   gyt help
@@ -43,11 +44,17 @@ async function readKeyFromStdin(io) {
         for await (const chunk of io.stdin) text += chunk;
         return text.trim();
     }
-    const rl = createInterface({ input: io.stdin, output: io.stderr });
+    // The prompt goes to stderr itself; readline echoes into a stream that drops everything, so the key stays off the screen.
+    const hidden = new Writable({ write: (_chunk, _encoding, done) => done() });
+    const rl = createInterface({ input: io.stdin, output: hidden, terminal: true });
+    // Closing the input or pressing Ctrl-C would otherwise leave the question waiting forever.
+    const stopped = new Promise((_resolve, reject) => rl.once('close', () => reject(new UsageError('No key entered.'))));
+    io.stderr.write('API key (sk_live_..., not shown as you type or paste): ');
     try {
-        return (await rl.question('API key (sk_live_...): ')).trim();
+        return (await Promise.race([rl.question(''), stopped])).trim();
     } finally {
         rl.close();
+        io.stderr.write('\n');
     }
 }
 
@@ -58,6 +65,34 @@ async function client(io) {
 }
 
 class UsageError extends Error {}
+
+function parseLimit(value) {
+    const limit = value === undefined ? 20 : Number(value);
+    if (!Number.isInteger(limit) || limit < 1) throw new UsageError('--limit must be a positive whole number.');
+    return limit;
+}
+
+/**
+ * Reads pages until there are `limit` videos or the list ends; each page is one request. `onPage` gets every page's
+ * videos as they arrive, so what was read is printed even when a later page fails. Returns the first page's data with all videos.
+ */
+async function readVideos(limit, getPage, onPage) {
+    let page = await getPage(undefined);
+    const first = page;
+    const videos = [];
+    for (;;) {
+        const added = page.videos.slice(0, limit - videos.length);
+        videos.push(...added);
+        onPage(added);
+        const more = page.has_more && page.continuation_token && page.videos.length > 0;
+        if (videos.length >= limit || !more) return { ...first, videos, has_more: page.has_more, continuation_token: page.continuation_token };
+        page = await getPage(page.continuation_token);
+    }
+}
+
+function printVideos(io, videos) {
+    for (const video of videos) io.stdout.write(`${video.id}\t${video.title}\n`);
+}
 
 const COMMANDS = {
     async login(_args, io) {
@@ -101,25 +136,23 @@ const COMMANDS = {
     async channel(args, io) {
         const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { limit: { type: 'string' }, json: { type: 'boolean' } } });
         if (positionals.length !== 1) throw new UsageError('Usage: gyt channel <@handle, channel url or id>');
-        const limit = values.limit === undefined ? 20 : Number(values.limit);
-        if (!Number.isInteger(limit) || limit < 1) throw new UsageError('--limit must be a positive whole number.');
-        const data = await (await client(io)).listChannelVideos({ channel: positionals[0] });
-        const videos = data.videos.slice(0, limit);
-        if (values.json) return io.stdout.write(JSON.stringify({ ...data, videos }, null, 2) + '\n');
-        for (const video of videos) io.stdout.write(`${video.id}\t${video.title}\n`);
+        const limit = parseLimit(values.limit);
+        const api = await client(io);
+        const getPage = (continuation) => api.listChannelVideos(continuation ? { continuation } : { channel: positionals[0] });
+        const data = await readVideos(limit, getPage, (videos) => values.json || printVideos(io, videos));
+        if (values.json) io.stdout.write(JSON.stringify(data, null, 2) + '\n');
     },
 
     async playlist(args, io) {
         const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { limit: { type: 'string' }, json: { type: 'boolean' } } });
         if (positionals.length !== 1) throw new UsageError('Usage: gyt playlist <playlist url or id>');
-        const limit = values.limit === undefined ? 20 : Number(values.limit);
-        if (!Number.isInteger(limit) || limit < 1) throw new UsageError('--limit must be a positive whole number.');
-        const data = await (await client(io)).getPlaylist({ list: positionals[0] });
-        const videos = data.videos.slice(0, limit);
-        if (values.json) return io.stdout.write(JSON.stringify({ ...data, videos }, null, 2) + '\n');
+        const limit = parseLimit(values.limit);
+        const api = await client(io);
+        const getPage = (continuation) => api.getPlaylist(continuation ? { continuation } : { list: positionals[0] });
+        const data = await readVideos(limit, getPage, (videos) => values.json || printVideos(io, videos));
+        if (values.json) return io.stdout.write(JSON.stringify(data, null, 2) + '\n');
         // A private, deleted or empty playlist comes back as success with no videos.
-        if (videos.length === 0) return io.stderr.write('No videos found. The playlist may be private, deleted or empty.\n');
-        for (const video of videos) io.stdout.write(`${video.id}\t${video.title}\n`);
+        if (data.videos.length === 0) io.stderr.write('No videos found. The playlist may be private, deleted or empty.\n');
     },
 
     async credits(_args, io) {

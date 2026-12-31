@@ -28,6 +28,13 @@ before(async () => {
             return send(200, { success: true, data });
         }
         if (url.pathname === '/search') return send(200, { success: true, data: { video_results: [{ videoId: 'v1', title: 'Video one' }], channel_results: [] } });
+        // Three pages of two videos; '@fails' has a second page that fails.
+        if (url.searchParams.get('channel') === '@long' || url.searchParams.get('list') === 'PLlong' || /^\d$/.test(url.searchParams.get('continuation') ?? '')) {
+            const page = Number(url.searchParams.get('continuation') ?? 1);
+            return send(200, { success: true, data: { title: `Page ${page}`, videos: [{ id: `v${page}a`, title: 'A' }, { id: `v${page}b`, title: 'B' }], has_more: page < 3, ...(page < 3 ? { continuation_token: String(page + 1) } : {}) } });
+        }
+        if (url.searchParams.get('continuation') === 'boom') return send(402, { success: false, code: 'PAYMENT_REQUIRED', message: 'No credits left' });
+        if (url.searchParams.get('channel') === '@fails') return send(200, { success: true, data: { videos: [{ id: 'f1', title: 'F' }], has_more: true, continuation_token: 'boom' } });
         if (url.pathname === '/channel/videos') return send(200, { success: true, data: { videos: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], has_more: false } });
         if (url.pathname === '/playlist' && url.searchParams.get('list') === 'PLempty') return send(200, { success: true, data: { playlist_id: 'PLempty', title: '', videos: [], has_more: false } });
         if (url.pathname === '/playlist') return send(200,{ success: true, data: { playlist_id: 'PL1', title: 'My list', videos: [{ position: 1, id: 'p1', title: 'First' }, { position: 2, id: 'p2', title: 'Second' }], has_more: false } });
@@ -160,4 +167,33 @@ test('login refuses a key the API rejects and saves nothing', async () => {
 test('login refuses something that is not a key', async () => {
     const r = await exec(['login'], { key: null, stdin: 'hello\n' });
     assert.equal(r.code, 2);
+});
+
+for (const [command, list] of [['channel', '@long'], ['playlist', 'PLlong']]) {
+    test(`${command} reads further pages only as far as --limit needs`, async () => {
+        seen.length = 0;
+        const r = await exec([command, list, '--limit', '3']);
+        assert.equal(r.out, 'v1a\tA\nv1b\tB\nv2a\tA\n');
+        assert.deepEqual(seen.map((request) => request.query.continuation), [undefined, '2']);
+        seen.length = 0;
+        assert.equal((await exec([command, list, '--limit', '2'])).out.split('\n').length, 3);
+        assert.equal(seen.length, 1);
+    });
+
+    test(`${command} stops at the end of the list`, async () => {
+        seen.length = 0;
+        const data = JSON.parse((await exec([command, list, '--limit', '500', '--json'])).out);
+        assert.deepEqual(data.videos.map((video) => video.id), ['v1a', 'v1b', 'v2a', 'v2b', 'v3a', 'v3b']);
+        assert.equal(data.title, 'Page 1');
+        assert.equal(data.has_more, false);
+        assert.equal(data.continuation_token, undefined);
+        assert.equal(seen.length, 3);
+    });
+}
+
+test('videos already read are printed when a later page fails', async () => {
+    const r = await exec(['channel', '@fails', '--limit', '50']);
+    assert.equal(r.out, 'f1\tF\n');
+    assert.equal(r.code, 1);
+    assert.match(r.err, /402 PAYMENT_REQUIRED/);
 });
