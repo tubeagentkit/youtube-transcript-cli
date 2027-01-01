@@ -12,6 +12,8 @@ gyt transcript https://www.youtube.com/watch?v=dQw4w9WgXcQ
 
 Needs Node 18 or newer.
 
+Setup guide with examples: [getyoutubetranscript.com/integrations/cli](https://getyoutubetranscript.com/integrations/cli)
+
 ## Commands
 
 | Command | What it does |
